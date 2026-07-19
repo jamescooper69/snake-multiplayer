@@ -1,0 +1,29 @@
+{
+  "name": "snake-multiplayer",
+  "version": "1.0.0",
+  "description": "Lag-free multiplayer voxel Snake — Node.js, Express, Colyseus, HTML5 Canvas",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node --watch server/server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "snake",
+    "multiplayer",
+    "colyseus",
+    "websocket",
+    "canvas"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@colyseus/schema": "^2.0.35",
+    "@colyseus/ws-transport": "^0.15.3",
+    "colyseus": "^0.15.28",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}

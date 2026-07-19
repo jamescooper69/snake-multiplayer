@@ -1,0 +1,18 @@
+# Render Blueprint — free permanent host for Voxel Snake multiplayer
+# Docs: https://render.com/docs/blueprint-spec
+#
+# Deploy: Dashboard → New → Blueprint → connect this GitHub repo
+# Or: New → Web Service → connect repo (use settings below manually)
+
+services:
+  - type: web
+    name: snake-multiplayer
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production

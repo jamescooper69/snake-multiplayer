@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Multiplayer voxel Snake — Colyseus realtime" />
+  <title>Voxel Snake Multiplayer</title>
+  <link rel="stylesheet" href="/style.css" />
+  <!--
+    Colyseus client SDK from Unpkg CDN (no bundler required).
+    Version pinned to 0.15.x to match the server major line.
+  -->
+  <script src="https://unpkg.com/colyseus.js@0.15.25/dist/colyseus.js"></script>
+</head>
+<body>
+  <div id="app">
+    <!-- ============================================================
+         HEADER
+         ============================================================ -->
+    <header class="app-header">
+      <div class="logo">
+        <span class="logo-glyph">▣</span>
+        <h1>Voxel Snake</h1>
+        <span class="logo-sub">Multiplayer</span>
+      </div>
+      <p class="tagline">Server-authoritative · 40×40 retro grid · Colyseus netcode</p>
+    </header>
+
+    <!-- ============================================================
+         PANEL 1 — Player Onboarding & Profile Customization
+         Persists username + color in localStorage.
+         ============================================================ -->
+    <section id="panel-profile" class="panel panel-active" aria-label="Profile setup">
+      <div class="panel-card">
+        <h2>Pilot Profile</h2>
+        <p class="panel-hint">Your name and color are saved locally and sent to the room on join.</p>
+
+        <label class="field">
+          <span class="field-label">Username</span>
+          <input
+            id="input-username"
+            type="text"
+            maxlength="16"
+            placeholder="Enter callsign"
+            autocomplete="username"
+            spellcheck="false"
+          />
+        </label>
+
+        <div class="field">
+          <span class="field-label">Snake Color</span>
+          <div class="color-picker-wrap">
+            <!--
+              Native HTML5 color input — drag-and-drop / click to open the
+              OS color picker. oninput validates contrast in client.js.
+            -->
+            <input id="input-color" type="color" value="#39FF14" aria-label="Snake color picker" />
+            <div class="color-swatch-preview" id="color-preview" title="Live preview"></div>
+            <code id="color-hex-label">#39FF14</code>
+          </div>
+          <p class="field-note" id="color-warning" hidden>
+            Dark / near-black colors are blocked for contrast. A vibrant fallback was applied.
+          </p>
+        </div>
+
+        <div class="preset-row" aria-label="Quick color presets">
+          <button type="button" class="preset" data-color="#39FF14" style="--c:#39FF14" title="Neon Green"></button>
+          <button type="button" class="preset" data-color="#FF6B00" style="--c:#FF6B00" title="Bright Orange"></button>
+          <button type="button" class="preset" data-color="#00E5FF" style="--c:#00E5FF" title="Cyan"></button>
+          <button type="button" class="preset" data-color="#FF1493" style="--c:#FF1493" title="Hot Pink"></button>
+          <button type="button" class="preset" data-color="#FFD600" style="--c:#FFD600" title="Electric Yellow"></button>
+          <button type="button" class="preset" data-color="#B388FF" style="--c:#B388FF" title="Violet"></button>
+        </div>
+
+        <button id="btn-profile-confirm" class="btn btn-primary" type="button">
+          Confirm Profile → Room Hub
+        </button>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         PANEL 2 — Room Hub (Create / Join)
+         ============================================================ -->
+    <section id="panel-hub" class="panel" aria-label="Room hub" hidden>
+      <div class="panel-card">
+        <h2>Room Hub</h2>
+        <p class="panel-hint">Playing as <strong id="hub-player-label">—</strong></p>
+
+        <div class="hub-actions">
+          <!-- Create Room -->
+          <div class="hub-block">
+            <h3>Create Room</h3>
+            <label class="field">
+              <span class="field-label">Max Players</span>
+              <select id="select-max-players">
+                <option value="2">2 Players</option>
+                <option value="3">3 Players</option>
+                <option value="4" selected>4 Players</option>
+              </select>
+            </label>
+            <button id="btn-create-room" class="btn btn-primary" type="button">
+              Create Room
+            </button>
+          </div>
+
+          <div class="hub-divider" aria-hidden="true">or</div>
+
+          <!-- Join Room -->
+          <div class="hub-block">
+            <h3>Join Room via Code</h3>
+            <label class="field">
+              <span class="field-label">4-Character Code</span>
+              <input
+                id="input-room-code"
+                type="text"
+                maxlength="4"
+                placeholder="ABCD"
+                spellcheck="false"
+                autocomplete="off"
+                class="code-input"
+              />
+            </label>
+            <button id="btn-join-room" class="btn btn-secondary" type="button">
+              Join Room
+            </button>
+          </div>
+        </div>
+
+        <p class="error-banner" id="hub-error" hidden></p>
+        <button id="btn-back-profile" class="btn btn-ghost" type="button">← Edit Profile</button>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         PANEL 3 — Lobby Waiting / Match Shell
+         ============================================================ -->
+    <section id="panel-game" class="panel" aria-label="Game" hidden>
+      <div class="game-shell">
+        <!-- Sidebar: legends, scores, death feed -->
+        <aside class="dashboard" aria-label="Match dashboard">
+          <div class="dash-block">
+            <h3>Room</h3>
+            <div class="room-code-display">
+              <span class="muted">Code</span>
+              <strong id="display-room-code">————</strong>
+              <button id="btn-copy-code" class="btn btn-tiny" type="button" title="Copy code">Copy</button>
+            </div>
+            <p id="waiting-marquee" class="waiting-marquee">
+              Waiting for players (0/0)…
+            </p>
+            <p class="phase-pill" id="phase-pill">LOBBY</p>
+            <p class="food-phase" id="food-phase-label">Food: NORMAL</p>
+          </div>
+
+          <div class="dash-block">
+            <h3>Pilots</h3>
+            <ul id="scoreboard" class="scoreboard"></ul>
+          </div>
+
+          <div class="dash-block">
+            <h3>Feed</h3>
+            <div id="death-banner" class="death-banner">Awaiting match…</div>
+          </div>
+
+          <button id="btn-leave" class="btn btn-ghost" type="button">Leave Room</button>
+        </aside>
+
+        <!-- Central canvas viewport -->
+        <div class="viewport-wrap">
+          <canvas id="game-canvas" width="640" height="640" aria-label="Snake playfield"></canvas>
+
+          <!-- Countdown / GO overlay -->
+          <div id="countdown-overlay" class="countdown-overlay" hidden>
+            <span id="countdown-marker">3</span>
+          </div>
+
+          <!-- End-of-match overlay -->
+          <div id="finish-overlay" class="finish-overlay" hidden>
+            <h2 id="finish-title">Match Over</h2>
+            <p id="finish-message"></p>
+            <button id="btn-return-hub" class="btn btn-primary" type="button">Back to Hub</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="app-footer">
+      <span>WASD / Arrow Keys to steer · Server-authoritative Colyseus room</span>
+    </footer>
+  </div>
+
+  <script src="/client.js"></script>
+</body>
+</html>
